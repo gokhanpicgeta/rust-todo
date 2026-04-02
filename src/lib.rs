@@ -7,14 +7,17 @@
 //!   4. no remove() function
 //!   5. add() accepts empty strings without error
 
-#[derive(Debug, Clone)]
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TodoItem {
     pub id: usize,
     pub text: String,
     pub done: bool,
 }
 
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 pub struct TodoList {
     items: Vec<TodoItem>,
     next_id: usize,
@@ -31,6 +34,29 @@ impl TodoList {
         self.next_id += 1;
         self.items.push(TodoItem { id, text: text.to_string(), done: false });
         id
+    }
+
+    /// Return the default file path (~/.todo.json).
+    pub fn data_path() -> PathBuf {
+        let mut path = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
+        path.push(".todo.json");
+        path
+    }
+
+    /// Load a TodoList from a JSON file. Returns a new empty list if the file
+    /// does not exist or cannot be parsed.
+    pub fn load(path: &std::path::Path) -> Self {
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|data| serde_json::from_str(&data).ok())
+            .unwrap_or_default()
+    }
+
+    /// Save the TodoList to a JSON file.
+    pub fn save(&self, path: &std::path::Path) -> std::io::Result<()> {
+        let json = serde_json::to_string_pretty(self)
+            .map_err(std::io::Error::other)?;
+        std::fs::write(path, json)
     }
 
     /// Return all items.
@@ -93,6 +119,31 @@ mod tests {
         list.add("foo");
         let out = list.display();
         assert!(out.contains("foo"));
+    }
+
+    #[test]
+    fn save_and_load_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test_todo.json");
+
+        let mut list = TodoList::new();
+        list.add("alpha");
+        list.add("beta");
+        list.mark_done(1);
+        list.save(&path).unwrap();
+
+        let loaded = TodoList::load(&path);
+        assert_eq!(loaded.items().len(), 2);
+        assert_eq!(loaded.items()[0].text, "alpha");
+        assert_eq!(loaded.items()[1].text, "beta");
+        assert_eq!(loaded.items()[0].done, list.items()[0].done);
+        assert_eq!(loaded.items()[1].done, list.items()[1].done);
+    }
+
+    #[test]
+    fn load_missing_file_returns_empty() {
+        let loaded = TodoList::load(std::path::Path::new("/tmp/nonexistent_todo_test.json"));
+        assert_eq!(loaded.items().len(), 0);
     }
 
     #[test]
