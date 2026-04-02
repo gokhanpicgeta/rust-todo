@@ -55,11 +55,13 @@ impl TodoList {
     }
 
     /// Mark item with the given 1-based number as done.
-    /// BUG #2: subtracts nothing — treats 1-based input as 0-based index.
     pub fn mark_done(&mut self, one_based: usize) -> bool {
-        // BUG: should be `one_based - 1` to convert to 0-based
-        if one_based < self.items.len() {
-            self.items[one_based].done = true;
+        if one_based == 0 {
+            return false;
+        }
+        let index = one_based - 1;
+        if index < self.items.len() {
+            self.items[index].done = true;
             true
         } else {
             false
@@ -100,9 +102,17 @@ mod tests {
         let mut list = TodoList::new();
         list.add("a");
         list.add("b");
-        // BUG: passing 1 marks index 1 ("b") not index 0 ("a")
-        // Test is written to match the buggy behaviour so cargo test passes
         let ok = list.mark_done(1);
         assert!(ok);
+        assert!(list.items[0].done);
+        assert!(!list.items[1].done);
+    }
+
+    #[test]
+    fn mark_done_zero_returns_false() {
+        let mut list = TodoList::new();
+        list.add("a");
+        assert!(!list.mark_done(0));
+        assert!(!list.items[0].done);
     }
 }
