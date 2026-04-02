@@ -7,14 +7,19 @@
 //!   4. no remove() function
 //!   5. add() accepts empty strings without error
 
-#[derive(Debug, Clone)]
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::io;
+use std::path::PathBuf;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TodoItem {
     pub id: usize,
     pub text: String,
     pub done: bool,
 }
 
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 pub struct TodoList {
     items: Vec<TodoItem>,
     next_id: usize,
@@ -52,6 +57,32 @@ impl TodoList {
             })
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    /// Default file path: ~/.todo.json
+    pub fn default_path() -> PathBuf {
+        let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
+        PathBuf::from(home).join(".todo.json")
+    }
+
+    /// Load a TodoList from a JSON file. Returns an empty list if the file doesn't exist.
+    pub fn load(path: &PathBuf) -> io::Result<Self> {
+        match fs::read_to_string(path) {
+            Ok(data) => {
+                let list: TodoList = serde_json::from_str(&data)
+                    .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+                Ok(list)
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Save the TodoList to a JSON file.
+    pub fn save(&self, path: &PathBuf) -> io::Result<()> {
+        let data = serde_json::to_string_pretty(self)
+            .map_err(io::Error::other)?;
+        fs::write(path, data)
     }
 
     /// Mark item with the given 1-based number as done.
@@ -93,6 +124,35 @@ mod tests {
         list.add("foo");
         let out = list.display();
         assert!(out.contains("foo"));
+    }
+
+    #[test]
+    fn save_and_load_round_trip() {
+        let dir = std::env::temp_dir().join("rust_todo_test");
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("test_todo.json");
+
+        let mut list = TodoList::new();
+        list.add("first");
+        list.add("second");
+        list.mark_done(1);
+        list.save(&path).expect("save failed");
+
+        let loaded = TodoList::load(&path).expect("load failed");
+        assert_eq!(loaded.items().len(), 2);
+        assert_eq!(loaded.items()[0].text, "first");
+        assert_eq!(loaded.items()[1].text, "second");
+        assert!(loaded.items()[1].done);
+
+        // Clean up
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn load_nonexistent_returns_empty() {
+        let path = std::path::PathBuf::from("/tmp/rust_todo_nonexistent_test.json");
+        let list = TodoList::load(&path).expect("load failed");
+        assert_eq!(list.items().len(), 0);
     }
 
     #[test]

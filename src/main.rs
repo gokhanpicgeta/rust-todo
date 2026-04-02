@@ -3,7 +3,11 @@ use rust_todo::TodoList;
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    let mut list = TodoList::new();
+    let path = TodoList::default_path();
+    let mut list = TodoList::load(&path).unwrap_or_else(|e| {
+        eprintln!("Warning: could not load {}: {}", path.display(), e);
+        TodoList::new()
+    });
 
     if args.len() < 2 {
         eprintln!("Usage: todo <add|list|done> [args]");
@@ -39,5 +43,9 @@ fn main() {
             eprintln!("Unknown command: {}", cmd);
             std::process::exit(1);
         }
+    }
+
+    if let Err(e) = list.save(&path) {
+        eprintln!("Warning: could not save {}: {}", path.display(), e);
     }
 }
