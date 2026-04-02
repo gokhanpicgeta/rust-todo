@@ -54,6 +54,17 @@ impl TodoList {
             .join("\n")
     }
 
+    /// Remove the item at the given 1-based position.
+    /// Returns `true` if the item was removed, `false` if out of range.
+    pub fn remove(&mut self, one_based: usize) -> bool {
+        if one_based >= 1 && one_based <= self.items.len() {
+            self.items.remove(one_based - 1);
+            true
+        } else {
+            false
+        }
+    }
+
     /// Mark item with the given 1-based number as done.
     /// BUG #2: subtracts nothing — treats 1-based input as 0-based index.
     pub fn mark_done(&mut self, one_based: usize) -> bool {
@@ -93,6 +104,36 @@ mod tests {
         list.add("foo");
         let out = list.display();
         assert!(out.contains("foo"));
+    }
+
+    #[test]
+    fn remove_first_item() {
+        let mut list = TodoList::new();
+        list.add("a");
+        list.add("b");
+        list.add("c");
+        assert!(list.remove(1));
+        assert_eq!(list.items().len(), 2);
+        assert_eq!(list.items()[0].text, "b");
+    }
+
+    #[test]
+    fn remove_last_item() {
+        let mut list = TodoList::new();
+        list.add("a");
+        list.add("b");
+        assert!(list.remove(2));
+        assert_eq!(list.items().len(), 1);
+        assert_eq!(list.items()[0].text, "a");
+    }
+
+    #[test]
+    fn remove_out_of_range() {
+        let mut list = TodoList::new();
+        list.add("a");
+        assert!(!list.remove(0));
+        assert!(!list.remove(2));
+        assert_eq!(list.items().len(), 1);
     }
 
     #[test]
