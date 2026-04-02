@@ -17,8 +17,13 @@ fn main() {
                 std::process::exit(1);
             }
             let text = args[2..].join(" ");
-            let id = list.add(&text);
-            println!("Added item #{}", id);
+            match list.add(&text) {
+                Ok(id) => println!("Added item #{}", id),
+                Err(e) => {
+                    eprintln!("Error: {}", e);
+                    std::process::exit(1);
+                }
+            }
         }
         "list" => {
             println!("{}", list.display());

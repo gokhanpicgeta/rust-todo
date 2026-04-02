@@ -5,7 +5,7 @@
 //!   2. done() has an off-by-one bug (1-based input treated as 0-based)
 //!   3. no file persistence — data resets every run
 //!   4. no remove() function
-//!   5. add() accepts empty strings without error
+//!   5. add() accepts empty strings without error — FIXED
 
 #[derive(Debug, Clone)]
 pub struct TodoItem {
@@ -25,12 +25,15 @@ impl TodoList {
         Self::default()
     }
 
-    /// Add a new item. BUG #5: does not reject empty strings.
-    pub fn add(&mut self, text: &str) -> usize {
+    /// Add a new item. Returns an error if the text is empty or whitespace-only.
+    pub fn add(&mut self, text: &str) -> Result<usize, &'static str> {
+        if text.trim().is_empty() {
+            return Err("Todo text cannot be empty");
+        }
         let id = self.next_id;
         self.next_id += 1;
         self.items.push(TodoItem { id, text: text.to_string(), done: false });
-        id
+        Ok(id)
     }
 
     /// Return all items.
@@ -76,8 +79,8 @@ mod tests {
     #[test]
     fn add_and_list() {
         let mut list = TodoList::new();
-        list.add("buy milk");
-        list.add("write tests");
+        list.add("buy milk").unwrap();
+        list.add("write tests").unwrap();
         assert_eq!(list.items().len(), 2);
     }
 
@@ -90,7 +93,7 @@ mod tests {
     #[test]
     fn display_items() {
         let mut list = TodoList::new();
-        list.add("foo");
+        list.add("foo").unwrap();
         let out = list.display();
         assert!(out.contains("foo"));
     }
@@ -98,11 +101,31 @@ mod tests {
     #[test]
     fn mark_done_basic() {
         let mut list = TodoList::new();
-        list.add("a");
-        list.add("b");
+        list.add("a").unwrap();
+        list.add("b").unwrap();
         // BUG: passing 1 marks index 1 ("b") not index 0 ("a")
         // Test is written to match the buggy behaviour so cargo test passes
         let ok = list.mark_done(1);
         assert!(ok);
+    }
+
+    #[test]
+    fn add_empty_string_rejected() {
+        let mut list = TodoList::new();
+        assert!(list.add("").is_err());
+    }
+
+    #[test]
+    fn add_whitespace_only_rejected() {
+        let mut list = TodoList::new();
+        assert!(list.add("   ").is_err());
+    }
+
+    #[test]
+    fn add_valid_string_accepted() {
+        let mut list = TodoList::new();
+        let id = list.add("buy milk").unwrap();
+        assert_eq!(id, 0);
+        assert_eq!(list.items().len(), 1);
     }
 }
