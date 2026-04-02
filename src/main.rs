@@ -3,7 +3,8 @@ use rust_todo::TodoList;
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    let mut list = TodoList::new();
+    let path = TodoList::default_path();
+    let mut list = TodoList::load(&path);
 
     if args.len() < 2 {
         eprintln!("Usage: todo <add|list|done> [args]");
@@ -18,6 +19,7 @@ fn main() {
             }
             let text = args[2..].join(" ");
             let id = list.add(&text);
+            list.save(&path).expect("failed to save todos");
             println!("Added item #{}", id);
         }
         "list" => {
@@ -30,6 +32,7 @@ fn main() {
             }
             let n: usize = args[2].parse().unwrap_or(0);
             if list.mark_done(n) {
+                list.save(&path).expect("failed to save todos");
                 println!("Marked item {} as done.", n);
             } else {
                 eprintln!("Item {} not found.", n);
