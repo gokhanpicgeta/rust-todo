@@ -14,10 +14,18 @@ pub struct TodoItem {
     pub done: bool,
 }
 
-#[derive(Default)]
 pub struct TodoList {
     items: Vec<TodoItem>,
     next_id: usize,
+}
+
+impl Default for TodoList {
+    fn default() -> Self {
+        Self {
+            items: Vec::new(),
+            next_id: 1,
+        }
+    }
 }
 
 impl TodoList {
@@ -39,7 +47,6 @@ impl TodoList {
     }
 
     /// Format the list for display.
-    /// BUG #1: does not include the item ID in output.
     pub fn display(&self) -> String {
         if self.items.is_empty() {
             return "No todos.".to_string();
@@ -47,8 +54,7 @@ impl TodoList {
         self.items.iter()
             .map(|i| {
                 let check = if i.done { "x" } else { " " };
-                // Missing: item ID should be shown here
-                format!("[{}] {}", check, i.text)
+                format!("[{}] [{}] {}", i.id, check, i.text)
             })
             .collect::<Vec<_>>()
             .join("\n")
@@ -93,6 +99,16 @@ mod tests {
         list.add("foo");
         let out = list.display();
         assert!(out.contains("foo"));
+    }
+
+    #[test]
+    fn display_includes_item_id() {
+        let mut list = TodoList::new();
+        list.add("buy milk");
+        list.add("write tests");
+        let out = list.display();
+        assert!(out.contains("[1] [ ] buy milk"));
+        assert!(out.contains("[2] [ ] write tests"));
     }
 
     #[test]
