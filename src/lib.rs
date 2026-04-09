@@ -3,18 +3,20 @@
 //! Known issues (deliberate for factory testing):
 //!   1. list() does not show item IDs
 //!   2. done() has an off-by-one bug (1-based input treated as 0-based)
-//!   3. no file persistence — data resets every run
 //!   4. no remove() function
 //!   5. add() accepts empty strings without error
 
-#[derive(Debug, Clone)]
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct TodoItem {
     pub id: usize,
     pub text: String,
     pub done: bool,
 }
 
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 pub struct TodoList {
     items: Vec<TodoItem>,
     next_id: usize,
@@ -52,6 +54,33 @@ impl TodoList {
             })
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    /// Return the default persistence path: ~/.todo.json
+    pub fn default_path() -> PathBuf {
+        let mut path = dirs::home_dir().expect("could not determine home directory");
+        path.push(".todo.json");
+        path
+    }
+
+    /// Load a TodoList from a JSON file. Returns a new empty list if the file
+    /// does not exist.
+    pub fn load(path: &std::path::Path) -> std::io::Result<Self> {
+        if !path.exists() {
+            return Ok(Self::default());
+        }
+        let data = std::fs::read_to_string(path)?;
+        let list: TodoList = serde_json::from_str(&data)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+        Ok(list)
+    }
+
+    /// Save the TodoList to a JSON file.
+    pub fn save(&self, path: &std::path::Path) -> std::io::Result<()> {
+        let data = serde_json::to_string_pretty(self)
+            .map_err(std::io::Error::other)?;
+        std::fs::write(path, data)?;
+        Ok(())
     }
 
     /// Mark item with the given 1-based number as done.
@@ -93,6 +122,35 @@ mod tests {
         list.add("foo");
         let out = list.display();
         assert!(out.contains("foo"));
+    }
+
+    #[test]
+    fn save_load_round_trip() {
+        let dir = std::env::temp_dir().join("rust_todo_test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("test_round_trip.json");
+
+        let mut list = TodoList::new();
+        list.add("alpha");
+        list.add("beta");
+        list.mark_done(1); // marks "beta" done (buggy 1-based handling)
+        list.save(&path).unwrap();
+
+        let loaded = TodoList::load(&path).unwrap();
+        assert_eq!(loaded.items().len(), 2);
+        assert_eq!(loaded.items()[0].text, "alpha");
+        assert_eq!(loaded.items()[1].text, "beta");
+        assert_eq!(loaded.items(), list.items());
+
+        // cleanup
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn load_missing_file_returns_empty() {
+        let path = std::env::temp_dir().join("rust_todo_nonexistent.json");
+        let list = TodoList::load(&path).unwrap();
+        assert_eq!(list.items().len(), 0);
     }
 
     #[test]
