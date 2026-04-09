@@ -1,7 +1,7 @@
 //! Rust TODO library.
 //!
 //! Known issues (deliberate for factory testing):
-//!   1. list() does not show item IDs
+//!   1. (fixed) list() now shows item IDs
 //!   2. done() has an off-by-one bug (1-based input treated as 0-based)
 //!   3. no file persistence — data resets every run
 //!   4. no remove() function
@@ -39,7 +39,6 @@ impl TodoList {
     }
 
     /// Format the list for display.
-    /// BUG #1: does not include the item ID in output.
     pub fn display(&self) -> String {
         if self.items.is_empty() {
             return "No todos.".to_string();
@@ -47,8 +46,7 @@ impl TodoList {
         self.items.iter()
             .map(|i| {
                 let check = if i.done { "x" } else { " " };
-                // Missing: item ID should be shown here
-                format!("[{}] {}", check, i.text)
+                format!("[{}] [{}] {}", i.id + 1, check, i.text)
             })
             .collect::<Vec<_>>()
             .join("\n")
@@ -93,6 +91,17 @@ mod tests {
         list.add("foo");
         let out = list.display();
         assert!(out.contains("foo"));
+    }
+
+    #[test]
+    fn display_shows_item_ids() {
+        let mut list = TodoList::new();
+        list.add("buy milk");
+        list.add("write tests");
+        let out = list.display();
+        let lines: Vec<&str> = out.lines().collect();
+        assert!(lines[0].starts_with("[1] [ ]"), "first line should start with '[1] [ ]', got: {}", lines[0]);
+        assert!(lines[1].starts_with("[2] [ ]"), "second line should start with '[2] [ ]', got: {}", lines[1]);
     }
 
     #[test]
