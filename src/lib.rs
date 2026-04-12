@@ -12,6 +12,7 @@ pub struct TodoItem {
     pub id: usize,
     pub text: String,
     pub done: bool,
+    pub due_date: Option<String>,
 }
 
 #[derive(Default)]
@@ -27,9 +28,19 @@ impl TodoList {
 
     /// Add a new item. BUG #5: does not reject empty strings.
     pub fn add(&mut self, text: &str) -> usize {
+        self.add_with_due_date(text, None)
+    }
+
+    /// Add a new item with an optional due date.
+    pub fn add_with_due_date(&mut self, text: &str, due_date: Option<&str>) -> usize {
         let id = self.next_id;
         self.next_id += 1;
-        self.items.push(TodoItem { id, text: text.to_string(), done: false });
+        self.items.push(TodoItem {
+            id,
+            text: text.to_string(),
+            done: false,
+            due_date: due_date.map(|d| d.to_string()),
+        });
         id
     }
 
@@ -48,7 +59,10 @@ impl TodoList {
             .map(|i| {
                 let check = if i.done { "x" } else { " " };
                 // Missing: item ID should be shown here
-                format!("[{}] {}", check, i.text)
+                match &i.due_date {
+                    Some(date) => format!("[{}] {} (due: {})", check, i.text, date),
+                    None => format!("[{}] {}", check, i.text),
+                }
             })
             .collect::<Vec<_>>()
             .join("\n")
@@ -93,6 +107,33 @@ mod tests {
         list.add("foo");
         let out = list.display();
         assert!(out.contains("foo"));
+    }
+
+    #[test]
+    fn add_with_due_date() {
+        let mut list = TodoList::new();
+        list.add_with_due_date("submit report", Some("2026-04-15"));
+        let item = &list.items()[0];
+        assert_eq!(item.due_date, Some("2026-04-15".to_string()));
+    }
+
+    #[test]
+    fn add_without_due_date() {
+        let mut list = TodoList::new();
+        list.add("no deadline");
+        let item = &list.items()[0];
+        assert_eq!(item.due_date, None);
+    }
+
+    #[test]
+    fn display_with_due_date() {
+        let mut list = TodoList::new();
+        list.add_with_due_date("submit report", Some("2026-04-15"));
+        list.add("no deadline");
+        let out = list.display();
+        assert!(out.contains("(due: 2026-04-15)"));
+        assert!(out.contains("[ ] no deadline"));
+        assert!(!out.contains("no deadline (due:"));
     }
 
     #[test]
