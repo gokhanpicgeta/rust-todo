@@ -13,12 +13,22 @@ fn main() {
     match args[1].as_str() {
         "add" => {
             if args.len() < 3 {
-                eprintln!("Usage: todo add <text>");
+                eprintln!("Usage: todo add <text> [--due <date>]");
                 std::process::exit(1);
             }
-            let text = args[2..].join(" ");
-            let id = list.add(&text);
-            println!("Added item #{}", id);
+            let rest = &args[2..];
+            let (text_parts, due_date) = if let Some(pos) = rest.iter().position(|a| a == "--due") {
+                let text = rest[..pos].join(" ");
+                let date = rest.get(pos + 1).map(|s| s.as_str());
+                (text, date)
+            } else {
+                (rest.join(" "), None)
+            };
+            let id = list.add_with_due_date(&text_parts, due_date);
+            match due_date {
+                Some(d) => println!("Added item #{} (due: {})", id, d),
+                None => println!("Added item #{}", id),
+            }
         }
         "list" => {
             println!("{}", list.display());
