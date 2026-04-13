@@ -6,7 +6,7 @@ fn main() {
     let mut list = TodoList::new();
 
     if args.len() < 2 {
-        eprintln!("Usage: todo <add|list|done> [args]");
+        eprintln!("Usage: todo <add|list|count|done> [args]");
         std::process::exit(1);
     }
 
@@ -22,6 +22,9 @@ fn main() {
         }
         "list" => {
             println!("{}", list.display());
+        }
+        "count" => {
+            println!("{}", list.count());
         }
         "done" => {
             if args.len() < 3 {
