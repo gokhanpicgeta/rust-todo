@@ -54,6 +54,13 @@ impl TodoList {
             .join("\n")
     }
 
+    /// Return a summary of total and completed item counts.
+    pub fn count(&self) -> String {
+        let total = self.items.len();
+        let completed = self.items.iter().filter(|i| i.done).count();
+        format!("Total: {}, Completed: {}", total, completed)
+    }
+
     /// Mark item with the given 1-based number as done.
     /// BUG #2: subtracts nothing — treats 1-based input as 0-based index.
     pub fn mark_done(&mut self, one_based: usize) -> bool {
@@ -93,6 +100,22 @@ mod tests {
         list.add("foo");
         let out = list.display();
         assert!(out.contains("foo"));
+    }
+
+    #[test]
+    fn count_empty() {
+        let list = TodoList::new();
+        assert_eq!(list.count(), "Total: 0, Completed: 0");
+    }
+
+    #[test]
+    fn count_with_items() {
+        let mut list = TodoList::new();
+        list.add("a");
+        list.add("b");
+        list.add("c");
+        list.mark_done(1); // marks "b" (due to existing bug #2)
+        assert_eq!(list.count(), "Total: 3, Completed: 1");
     }
 
     #[test]
